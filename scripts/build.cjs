@@ -37,7 +37,7 @@ const policy = [
   `style-src ${styleSources}`,
   `style-src-elem ${styleSources}`,
   "style-src-attr 'none'",
-  "img-src 'self'",
+  "img-src 'self' data:",
   "connect-src 'none'",
   "font-src 'self'",
   "media-src 'none'",

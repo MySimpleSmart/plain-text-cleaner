@@ -98,6 +98,9 @@
     .document-content th, .document-content td { min-width: 64px; padding: 7px 10px; border: 1px solid #d9d9d5; text-align: left; vertical-align: top; font-weight: 400; }
     .document-content th { font-weight: 700; }
     .document-content .formula { margin: 0 0 1.2em; overflow-x: auto; font-size: 1.05em; }
+    .document-content figure[data-type='local-image'] { width: fit-content; max-width: 100%; margin: 0 0 1.2em; }
+    .document-content figure[data-type='local-image'] img { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; object-fit: contain; }
+    .document-content figure.ProseMirror-selectednode { outline: 2px solid #0b2027; outline-offset: 3px; }
     .document-content .formula-error { color: #7e3838; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
     .document-content pre { overflow: auto; margin: 0 0 1em; padding: 12px; background: #f6f6f4; font-size: 13px; }
     .document-content .katex-display { margin: .45em 0; }
@@ -129,6 +132,11 @@
     .table-fields label { flex: 1; color: #526068; font-size: 12px; font-weight: 700; }
     .table-fields input { display: block; width: 100%; height: 38px; margin-top: 6px; padding: 6px 10px; border: 1px solid #d5d9df; border-radius: 5px; color: #37352f; background: #fff; }
     .table-fields input:focus-visible { outline: 2px solid #0b2027; outline-offset: 2px; }
+    .formula-input { display: block; width: 100%; min-height: 92px; padding: 9px 10px; resize: vertical; border: 1px solid #d5d9df; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; }
+    .formula-input:focus-visible { outline: 2px solid #0b2027; outline-offset: 2px; }
+    .formula-options { display: flex; gap: 18px; margin: 12px 0; font-size: 13px; }
+    .formula-preview { min-height: 62px; max-height: 180px; overflow: auto; margin: 0 0 16px; padding: 12px; border: 1px solid #e7e7e5; border-radius: 5px; font-size: 14px; }
+    .formula-preview.invalid { color: #a22f2f; font-size: 12px; }
     @media (max-width: 1279px) { .statusbar { position: static; max-width: 760px; margin: 12px auto 0; } }
     @media (max-width: 600px) { .toolbar { bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100% - 24px); } .actions { gap: 4px; } main { padding: 72px 24px 180px; } .paper, .document-content, textarea { min-height: 50svh; } }
     @media print { body, body.document-page-view { background: #fff !important; } .brand, .editor-link, .toolbar, .statusbar, .toast, .format-actions, .page-sheets, .line-numbers, dialog { display: none !important; } main, .document-page-view main { padding: 0 !important; } .paper, .document-page-view .paper { max-width: none; min-height: 0; margin: 0; padding: 0 !important; } #content[hidden] { display: block !important; } #source { display: none !important; } .document-content, .document-content .ProseMirror { min-height: 0; } .document-content tr { break-inside: avoid; } }
@@ -151,6 +159,10 @@
     <button id="undo" class="icon-button" type="button" disabled aria-label="Undo" title="Undo (Ctrl/Cmd+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8 4 12l5 4M4 12h10a6 6 0 1 1 0 12" transform="translate(0 -5)"/></svg></button>
     <button id="redo" class="icon-button" type="button" disabled aria-label="Redo" title="Redo (Ctrl/Cmd+Shift+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 8 5 4-5 4m5-4H10a6 6 0 1 0 0 12" transform="translate(0 -5)"/></svg></button>
     <button id="insert-table" class="icon-button" type="button" aria-label="Insert table" title="Insert table"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="16" height="16" rx="1"/><path d="M2 8h16M2 13h16M8 3v16M13 3v16M18 17v6m-3-3h6"/></svg></button>
+    <button id="insert-formula" class="icon-button" type="button" aria-label="Insert LaTeX formula" title="Insert LaTeX formula">∑</button>
+    <button id="insert-image" class="icon-button" type="button" aria-label="Insert image block" title="Insert image from this device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><circle cx="8" cy="9" r="2"/><path d="m3 18 6-5 3 3 4-5 5 6"/></svg></button>
+    <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    <button id="insert-checklist" class="icon-button" type="button" aria-label="Insert checklist" title="Insert interactive checklist"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="8" height="8" rx="1"/><path d="m4 7 2 2 4-5M14 6h8M14 16h8M2 17h8"/></svg></button>
     <button id="source-toggle" class="icon-button" aria-label="Show original source" title="Show original source · editing it rebuilds the Document" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></svg></button>
     <button id="regenerate" class="icon-button" disabled aria-label="Regenerate from source" title="Regenerate from source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
     <button id="clear" class="icon-button" disabled aria-label="Clear document" title="Clear document"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
@@ -193,6 +205,10 @@
             <button id="column-delete" class="icon-button" type="button" aria-label="Delete column" title="Delete column">−</button>
           </div>
         </div>
+        <div id="image-actions" class="action-row" role="group" aria-label="Image editing" hidden>
+          <button id="image-replace" class="icon-button" type="button" aria-label="Replace image" title="Replace image"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="m4 17 5-4 3 3 4-5 5 6"/></svg></button>
+          <button id="image-remove" class="icon-button" type="button" aria-label="Remove image" title="Remove image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15"/></svg></button>
+        </div>
       </div>
       <textarea id="source" aria-label="Original document source. Editing it rebuilds the Document." placeholder="Paste or type text here…" maxlength="100000" spellcheck="false" hidden></textarea>
     </div>
@@ -228,7 +244,15 @@
     <p>This removes the table and its contents. You can undo this action.</p>
     <div class="confirm-actions"><button id="delete-table-cancel" type="button">CANCEL</button><button id="delete-table-confirm" class="danger" type="button">DELETE</button></div>
   </dialog>
-  <script src="/assets/document-engine.js" integrity="sha256-dgF/Y25w2LbqcLgS4Eb77qqHQlfL/gKotdQ3IYIiqW0=" crossorigin="anonymous"></script>
+  <dialog id="formula-dialog" class="confirm-dialog" aria-labelledby="formula-title">
+    <h2 id="formula-title">Insert formula</h2>
+    <p>Enter LaTeX. The formula is rendered directly in the Document.</p>
+    <textarea id="formula-input" class="formula-input" aria-label="LaTeX formula" maxlength="2000" spellcheck="false" placeholder="e.g. E=mc^2"></textarea>
+    <div class="formula-options" role="radiogroup" aria-label="Formula layout"><label><input type="radio" name="formula-layout" value="block" checked> Display</label><label><input type="radio" name="formula-layout" value="inline"> Inline</label></div>
+    <div id="formula-preview" class="formula-preview" aria-live="polite">Formula preview</div>
+    <div class="confirm-actions"><button id="formula-cancel" type="button">CANCEL</button><button id="formula-confirm" class="confirm" type="button" disabled>INSERT</button></div>
+  </dialog>
+  <script src="/assets/document-engine.js" integrity="sha256-ZiTpybadxwnFgkjr8xlbxvRKV8C39DaCD5KJaRv4jbc=" crossorigin="anonymous"></script>
   <script id="document-app">
     const source = document.getElementById('source');
     const content = document.getElementById('content');
@@ -461,11 +485,14 @@
     let sourceMode = false;
     let insertPosition = 1;
     let deleteTablePosition = 1;
+    let formulaTarget = null;
+    let imageTarget = null;
     let matches = [];
     let matchIndex = -1;
     const formatActions = byId('format-actions');
     const textActions = byId('text-actions');
     const tableActions = byId('table-actions');
+    const imageActions = byId('image-actions');
     const insertTableButton = byId('insert-table');
     const formatActionsRule = Array.from(document.styleSheets[0].cssRules).find(rule => rule.selectorText === '.format-actions');
     const buttons = {
@@ -543,6 +570,7 @@
           return (node.content || []).map(row => (row.content || []).map(cell => textFromNodes(cell.content)).join('\t')).join('\n');
         }
         if (node.type === 'blockMath') return `\\[\n${node.attrs?.latex || ''}\n\\]`;
+        if (node.type === 'localImage') return `[Image: ${node.attrs?.alt || 'untitled'}]`;
         if (['bulletList', 'orderedList', 'taskList'].includes(node.type)) {
           let number = node.attrs?.start || 1;
           return (node.content || []).map(item => {
@@ -582,16 +610,17 @@
 
     function refreshStatus() {
       const json = editor.getJSON();
-      const count = { blocks: 0, tables: 0, lists: 0, formulas: 0 };
+      const count = { blocks: 0, tables: 0, lists: 0, formulas: 0, images: 0 };
       const visit = node => {
         if (node.type === 'table') count.tables++;
         if (['bulletList', 'orderedList', 'taskList'].includes(node.type)) count.lists++;
         if (['inlineMath', 'blockMath'].includes(node.type)) count.formulas++;
+        if (node.type === 'localImage') count.images++;
         for (const child of node.content || []) visit(child);
       };
       for (const node of json.content || []) { count.blocks++; visit(node); }
       const plain = documentText(json);
-      status.textContent = editor.isEmpty ? 'Ready' : `${count.blocks} blocks · ${count.tables} tables · ${count.lists} lists · ${count.formulas} formulas`;
+      status.textContent = editor.isEmpty ? 'Ready' : `${count.blocks} blocks · ${count.tables} tables · ${count.lists} lists · ${count.formulas} formulas · ${count.images} images`;
       byId('source-status').textContent = editor.isEmpty ? 'Nothing pasted yet' : `${plain.length.toLocaleString()} characters`;
       clearButton.disabled = editor.isEmpty;
       byId('regenerate').disabled = !source.value.trim();
@@ -677,9 +706,9 @@
           if (positions.length === 6000) break;
         }
       }
-      for (const block of root.querySelectorAll('p,h1,h2,h3,h4,h5,h6,pre,[data-type="block-math"]')) {
+      for (const block of root.querySelectorAll('p,h1,h2,h3,h4,h5,h6,pre,[data-type="block-math"],[data-type="local-image"]')) {
         if (positions.length === 6000) break;
-        if (block.matches('[data-type="block-math"]') || !block.textContent.trim()) positions.push(Math.max(0, Math.round(block.getBoundingClientRect().top - rootTop)));
+        if (block.matches('[data-type="block-math"],[data-type="local-image"]') || !block.textContent.trim()) positions.push(Math.max(0, Math.round(block.getBoundingClientRect().top - rootTop)));
       }
       positions.sort((a, b) => a - b);
       const lines = [];
@@ -761,13 +790,16 @@
       const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
       const editorFocused = content.contains(document.activeElement) || formatActions.contains(document.activeElement);
       const inEditor = !sourceMode && findPanel.hidden && !settings.open && editorFocused && range && content.contains(range.commonAncestorContainer);
-      const selectedText = inEditor && !editor.state.selection.empty;
+      const selectedText = inEditor && !editor.state.selection.empty && !editor.state.selection.node;
       const currentTable = sourceMode ? null : tableContext();
       const table = inEditor ? currentTable : null;
+      const image = !sourceMode && !settings.open && findPanel.hidden && editorFocused && editor.state.selection.node?.type.name === 'localImage';
       textActions.hidden = !selectedText;
       tableActions.hidden = !table;
-      formatActions.hidden = !selectedText && !table;
+      imageActions.hidden = !image;
+      formatActions.hidden = !selectedText && !table && !image;
       insertTableButton.disabled = sourceMode || Boolean(currentTable);
+      for (const id of ['insert-formula', 'insert-image', 'insert-checklist']) byId(id).disabled = sourceMode;
       if (table) {
         for (const [id, enabled] of [
           ['row-before', table.rows < MAX_EDIT_TABLE_ROWS && editor.can().addRowBefore()],
@@ -781,8 +813,11 @@
         byId('header-row').setAttribute('aria-pressed', String(table.header));
       }
       if (formatActions.hidden) return;
-      const cell = table && !selectedText ? selection.anchorNode?.parentElement?.closest('td,th') : null;
-      const box = cell?.getBoundingClientRect() || range.getBoundingClientRect(), paper = byId('paper').getBoundingClientRect();
+      const cell = table && !selectedText ? selection?.anchorNode?.parentElement?.closest('td,th') : null;
+      const imageNode = image ? editor.view.nodeDOM(editor.state.selection.from) : null;
+      const box = imageNode?.getBoundingClientRect() || cell?.getBoundingClientRect() || range?.getBoundingClientRect();
+      if (!box) { formatActions.hidden = true; return; }
+      const paper = byId('paper').getBoundingClientRect();
       formatActionsRule.style.left = `${Math.max(0, Math.min(box.left - paper.left, paper.width - formatActions.offsetWidth))}px`;
       const toolbarTop = document.querySelector('.toolbar').getBoundingClientRect().top;
       const above = (box.bottom + formatActions.offsetHeight + 8 > innerHeight - 8 ||
@@ -857,7 +892,7 @@
       for (const formula of holder.querySelectorAll('[data-type="block-math"], [data-type="inline-math"]')) {
         const latex = formula.getAttribute('data-latex') || '';
         const display = formula.getAttribute('data-type') === 'block-math';
-        formula.innerHTML = window.renderDocumentMath(latex, display);
+        window.renderDocumentMathInto(formula, latex, display);
       }
       for (const item of holder.querySelectorAll('li[data-type="taskItem"]')) {
         const checked = item.getAttribute('data-checked') === 'true';
@@ -940,6 +975,117 @@
     byId('format-remove').addEventListener('pointerdown', event => event.preventDefault());
     byId('format-remove').addEventListener('click', () => {
       if (!sourceMode && !editor.state.selection.empty) editor.chain().focus().unsetAllMarks().run();
+    });
+    const formulaDialog = byId('formula-dialog');
+    const formulaInput = byId('formula-input');
+    const formulaPreview = byId('formula-preview');
+    const formulaLayout = [...document.querySelectorAll('input[name="formula-layout"]')];
+    function updateFormulaPreview() {
+      const latex = formulaInput.value.trim();
+      const display = formulaLayout.find(option => option.checked).value === 'block';
+      formulaPreview.classList.remove('invalid');
+      byId('formula-confirm').disabled = !latex;
+      if (!latex) { formulaPreview.textContent = 'Formula preview'; return; }
+      try { window.previewDocumentMath(latex, display, formulaPreview); }
+      catch (error) {
+        formulaPreview.textContent = error.message;
+        formulaPreview.classList.add('invalid');
+        byId('formula-confirm').disabled = true;
+      }
+    }
+    function showFormulaDialog(mode = 'block', latex = '', target = null) {
+      if (sourceMode) return;
+      formulaTarget = target || { from: editor.state.selection.from, to: editor.state.selection.to };
+      formulaInput.value = latex;
+      formulaLayout.find(option => option.value === mode).checked = true;
+      byId('formula-title').textContent = target ? 'Edit formula' : 'Insert formula';
+      byId('formula-confirm').textContent = target ? 'UPDATE' : 'INSERT';
+      updateFormulaPreview();
+      formulaDialog.showModal();
+      formulaInput.focus();
+    }
+    window.openDocumentFormula = (mode, latex, pos) => {
+      const node = editor.state.doc.nodeAt(pos);
+      if (!node || !['blockMath', 'inlineMath'].includes(node.type.name)) return;
+      showFormulaDialog(mode, latex, { from: pos, to: pos + node.nodeSize });
+    };
+    byId('insert-formula').addEventListener('click', () => showFormulaDialog());
+    formulaInput.addEventListener('input', updateFormulaPreview);
+    for (const option of formulaLayout) option.addEventListener('change', updateFormulaPreview);
+    byId('formula-cancel').addEventListener('click', () => formulaDialog.close());
+    byId('formula-confirm').addEventListener('click', () => {
+      if (byId('formula-confirm').disabled || !formulaTarget) return;
+      const type = formulaLayout.find(option => option.checked).value === 'block' ? 'blockMath' : 'inlineMath';
+      const target = formulaTarget;
+      formulaDialog.close();
+      if (!editor.chain().focus().insertContentAt(target, { type, attrs: { latex: formulaInput.value.trim() } }).run()) showToast('Could not insert formula here');
+      formulaTarget = null;
+    });
+    byId('insert-checklist').addEventListener('click', () => {
+      if (sourceMode) return;
+      if (!editor.chain().focus().toggleTaskList().run()) showToast('Could not add a checklist here');
+    });
+    const imageFile = byId('image-file');
+    const imageMime = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+    function matchesImageSignature(type, bytes) {
+      const ascii = (start, value) => [...value].every((char, index) => bytes[start + index] === char.charCodeAt(0));
+      if (type === 'image/png') return bytes[0] === 0x89 && ascii(1, 'PNG') && bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10;
+      if (type === 'image/jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      if (type === 'image/webp') return ascii(0, 'RIFF') && ascii(8, 'WEBP');
+      if (type === 'image/gif') return ascii(0, 'GIF87a') || ascii(0, 'GIF89a');
+      return false;
+    }
+    byId('insert-image').addEventListener('click', () => {
+      if (sourceMode) return;
+      imageTarget = { from: editor.state.selection.from, to: editor.state.selection.to };
+      imageFile.click();
+    });
+    for (const id of ['image-replace', 'image-remove']) byId(id).addEventListener('pointerdown', event => event.preventDefault());
+    byId('image-replace').addEventListener('click', () => {
+      const selection = editor.state.selection;
+      if (selection.node?.type.name !== 'localImage') return;
+      imageTarget = { from: selection.from, to: selection.to };
+      imageFile.click();
+    });
+    byId('image-remove').addEventListener('click', () => {
+      if (editor.state.selection.node?.type.name === 'localImage') {
+        window.separateDocumentUndo(editor);
+        editor.chain().focus().deleteSelection().run();
+      }
+    });
+    imageFile.addEventListener('change', async () => {
+      const file = imageFile.files?.[0];
+      imageFile.value = '';
+      if (!file || !imageTarget) return;
+      if (!imageMime.has(file.type)) { showToast('Choose PNG, JPEG, WebP or GIF'); return; }
+      if (file.size > 1000000) { showToast('Image limit: 1 MB'); return; }
+      const target = imageTarget, before = editor.state.doc;
+      let src;
+      try {
+        const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+        if (!matchesImageSignature(file.type, signature)) throw Error('format');
+        src = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        if (!window.isSafeDocumentImage(src)) throw Error('format');
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > 5000 || image.naturalHeight > 5000 || image.naturalWidth * image.naturalHeight > 12000000) throw Error('dimensions');
+      } catch { showToast('Could not read this image'); return; }
+      if (editor.state.doc !== before || sourceMode) { showToast('Document changed while opening image'); return; }
+      let total = 0;
+      editor.state.doc.descendants(node => { if (node.type.name === 'localImage') total += node.attrs.src.length; });
+      const oldNode = editor.state.doc.nodeAt(target.from);
+      if (oldNode?.type.name === 'localImage' && target.to === target.from + oldNode.nodeSize) total -= oldNode.attrs.src.length;
+      if (total + src.length > 1500000) { showToast('Document image limit reached'); return; }
+      if (!editor.chain().focus().insertContentAt(target, { type: 'localImage', attrs: { src, alt: file.name.slice(0, 120) } }).run()) { showToast('Could not insert image here'); return; }
+      window.separateDocumentUndo(editor);
+      showToast('Image added');
+      imageTarget = null;
     });
     const insertTableDialog = byId('insert-table-dialog');
     insertTableButton.addEventListener('pointerdown', event => event.preventDefault());
