@@ -304,6 +304,10 @@ async function main() {
         topToolbar.checked = true; topToolbar.dispatchEvent(new Event('change', { bubbles: true }));
         await settleLayout();
         if (!document.body.classList.contains('document-toolbar-top') || document.querySelector('.toolbar').getBoundingClientRect().top > 32 || document.querySelector('.settings-panel').getBoundingClientRect().top < document.querySelector('.toolbar').getBoundingClientRect().bottom) throw Error('Document toolbar did not move to the top with its settings panel below it');
+        const topToolbarBox = document.querySelector('.toolbar').getBoundingClientRect();
+        const topPageBox = document.getElementById('paper').getBoundingClientRect();
+        const topGap = topPageBox.top - topToolbarBox.bottom;
+        if (topGap < 8 || topGap > 32 || (innerWidth >= 1000 && topToolbarBox.width > topPageBox.width * .95)) throw Error('Top toolbar takes too much room or leaves excess space: ' + JSON.stringify({ gap: topGap, toolbar: topToolbarBox.width, page: topPageBox.width }));
         document.getElementById('document-settings').open = false;
         await settleLayout();
         const numberGutter = document.getElementById('line-numbers');
@@ -507,7 +511,8 @@ async function main() {
         if (!documentText().includes('☑ Checklist item')) throw Error('Checklist state did not update');
         editor.commands.insertContentAt(editor.state.doc.content.size, { type: 'paragraph' });
         editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-        const canvas = document.createElement('canvas'); canvas.width = 2; canvas.height = 2;
+        const canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 450;
+        canvas.getContext('2d').fillRect(0, 0, 800, 450);
         const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         const imageTransfer = new DataTransfer();
         imageTransfer.items.add(new File([imageBlob], 'chart.png', { type: 'image/png' }));
@@ -518,17 +523,33 @@ async function main() {
         await new Promise(resolve => setTimeout(resolve, 100));
         const image = content.querySelector('figure[data-type="local-image"] img');
         if (!image?.src.startsWith('data:image/png;base64,') || !documentText().includes('[Image: chart.png]') || !exportHTML().includes('data:image/png;base64,')) throw Error('Local image block did not render and export');
+        if (editor.state.selection.node?.type.name !== 'localImage') throw Error('Inserted image was not selected for visibility and editing');
+        await image.decode();
+        const imageWidth = image.getBoundingClientRect().width;
+        const editorWidth = content.querySelector('.ProseMirror').getBoundingClientRect().width;
+        if (image.naturalWidth !== 800 || imageWidth < Math.min(300, editorWidth * .8) || image.getBoundingClientRect().height < imageWidth * .5) throw Error('Uploaded image is not visibly rendered in the Document: ' + JSON.stringify({ natural: [image.naturalWidth, image.naturalHeight], image: image.getBoundingClientRect().toJSON(), editorWidth }));
         let imagePos = -1;
         editor.state.doc.descendants((node, pos) => { if (node.type.name === 'localImage') imagePos = pos; });
         editor.commands.setNodeSelection(imagePos); refreshTools();
         if (document.getElementById('image-actions').hidden) throw Error('Selected image tools did not open');
         document.getElementById('image-replace').click();
+        const largeCanvas = document.createElement('canvas'); largeCanvas.width = 1200; largeCanvas.height = 800;
+        const largeContext = largeCanvas.getContext('2d');
+        const pixels = largeContext.createImageData(1200, 800);
+        let seed = 1;
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          pixels.data[i] = seed & 255; pixels.data[i + 1] = (seed >>> 8) & 255; pixels.data[i + 2] = (seed >>> 16) & 255; pixels.data[i + 3] = 255;
+        }
+        largeContext.putImageData(pixels, 0, 0);
+        const largeBlob = await new Promise(resolve => largeCanvas.toBlob(resolve, 'image/png'));
+        if (largeBlob.size <= 1000000) throw Error('Large image test did not exceed the old file limit');
         const replacement = new DataTransfer();
-        replacement.items.add(new File([imageBlob], 'updated.png', { type: 'image/png' }));
+        replacement.items.add(new File([largeBlob], 'updated.png', { type: 'image/png' }));
         imageFile.files = replacement.files;
         imageFile.dispatchEvent(new Event('change', { bubbles: true }));
-        await new Promise(resolve => setTimeout(resolve, 100));
-        if (content.querySelectorAll('figure[data-type="local-image"]').length !== 1 || content.querySelector('figure[data-type="local-image"] img')?.alt !== 'updated.png') throw Error('Replacing an image block failed');
+        for (let attempt = 0; attempt < 30 && content.querySelector('figure[data-type="local-image"] img')?.alt !== 'updated.png'; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
+        if (content.querySelectorAll('figure[data-type="local-image"]').length !== 1 || content.querySelector('figure[data-type="local-image"] img')?.alt !== 'updated.png' || !window.isSafeDocumentImage(content.querySelector('figure[data-type="local-image"] img').src)) throw Error('Large local image was not resized and replaced');
         editor.commands.undo();
         if (content.querySelector('figure[data-type="local-image"] img')?.alt !== 'chart.png') throw Error('Replacing an image was not undoable');
         editor.commands.setNodeSelection(imagePos); refreshTools();

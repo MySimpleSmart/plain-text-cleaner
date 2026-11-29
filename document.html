@@ -66,7 +66,7 @@
     .toolbar-position-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; }
     .toolbar-position-setting > span { width: 100%; }
     main { padding: 32px 48px 180px; }
-    .document-toolbar-top main { padding-bottom: 48px; }
+    .document-toolbar-top main { padding-top: 20px; padding-bottom: 48px; }
     .paper { --page-pad-x: 0px; --page-pad-y: 8px; --line-gutter: 0px; position: relative; max-width: 760px; min-height: max(320px, calc(100svh - 340px)); margin: 0 auto; padding: var(--page-pad-y) var(--page-pad-x); padding-left: calc(var(--page-pad-x) + var(--line-gutter)); overflow-wrap: anywhere; }
     .paper.with-line-numbers { --line-gutter: 58px; }
     .page-sheets { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -74,7 +74,8 @@
     .page-sheet::after { content: attr(data-page); position: absolute; right: 12px; bottom: 8px; color: #a3a29e; font-size: 11px; }
     .line-numbers { position: absolute; top: var(--page-pad-y); bottom: var(--page-pad-y); left: var(--page-pad-x); z-index: 2; width: calc(var(--line-gutter) - 12px); border-right: 1px solid #e7e7e5; pointer-events: none; user-select: none; }
     .line-numbers > div { position: absolute; right: 16px; color: #a3a29e; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    @media screen { body.document-page-view { background: #f3f3f1; } .document-page-view main { padding-top: 72px; } .document-page-view .paper { --page-pad-x: 48px; --page-pad-y: 48px; max-width: 794px; } }
+    @media screen { body.document-page-view { background: #f3f3f1; } .document-page-view main { padding-top: 72px; } .document-toolbar-top.document-page-view main { padding-top: 20px; } .document-page-view .paper { --page-pad-x: 48px; --page-pad-y: 48px; max-width: 794px; } }
+    @media (min-width: 700px) { body.document-toolbar-top .toolbar { padding: 6px; } .document-toolbar-top .actions { gap: 4px; } .document-toolbar-top .icon-button { width: 34px; height: 34px; } .document-toolbar-top .copy { min-height: 34px; padding: 6px 14px; } }
     .document-content, textarea { font-size: 16px; line-height: 1.75; }
     .document-content, textarea { position: relative; z-index: 1; }
     .document-content:focus, textarea:focus { outline: none; }
@@ -98,7 +99,7 @@
     .document-content th, .document-content td { min-width: 64px; padding: 7px 10px; border: 1px solid #d9d9d5; text-align: left; vertical-align: top; font-weight: 400; }
     .document-content th { font-weight: 700; }
     .document-content .formula { margin: 0 0 1.2em; overflow-x: auto; font-size: 1.05em; }
-    .document-content figure[data-type='local-image'] { width: fit-content; max-width: 100%; margin: 0 0 1.2em; }
+    .document-content figure[data-type='local-image'] { width: 100%; max-width: 100%; margin: 0 0 1.2em; }
     .document-content figure[data-type='local-image'] img { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; object-fit: contain; }
     .document-content figure.ProseMirror-selectednode { outline: 2px solid #0b2027; outline-offset: 3px; }
     .document-content .formula-error { color: #7e3838; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
@@ -1058,9 +1059,9 @@
       imageFile.value = '';
       if (!file || !imageTarget) return;
       if (!imageMime.has(file.type)) { showToast('Choose PNG, JPEG, WebP or GIF'); return; }
-      if (file.size > 1000000) { showToast('Image limit: 1 MB'); return; }
+      if (file.size > 8000000) { showToast('Image file limit: 8 MB'); return; }
       const target = imageTarget, before = editor.state.doc;
-      let src;
+      let src, image;
       try {
         const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer());
         if (!matchesImageSignature(file.type, signature)) throw Error('format');
@@ -1070,8 +1071,7 @@
           reader.onerror = reject;
           reader.readAsDataURL(file);
         });
-        if (!window.isSafeDocumentImage(src)) throw Error('format');
-        const image = new Image();
+        image = new Image();
         image.src = src;
         await image.decode();
         if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > 5000 || image.naturalHeight > 5000 || image.naturalWidth * image.naturalHeight > 12000000) throw Error('dimensions');
@@ -1081,9 +1081,32 @@
       editor.state.doc.descendants(node => { if (node.type.name === 'localImage') total += node.attrs.src.length; });
       const oldNode = editor.state.doc.nodeAt(target.from);
       if (oldNode?.type.name === 'localImage' && target.to === target.from + oldNode.nodeSize) total -= oldNode.attrs.src.length;
-      if (total + src.length > 1500000) { showToast('Document image limit reached'); return; }
+      const available = 1500000 - total;
+      if (src.length > available && file.type !== 'image/gif' && available > 30000) {
+        const canvas = document.createElement('canvas');
+        let scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+        for (let attempt = 0; attempt < 6; attempt++) {
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+          const candidate = canvas.toDataURL(file.type, Math.max(.7, .92 - attempt * .045));
+          if (candidate.length <= available && window.isSafeDocumentImage(candidate)) { src = candidate; break; }
+          scale *= .76;
+        }
+      }
+      if (!window.isSafeDocumentImage(src) || src.length > available) { showToast('Image cannot fit in this browser draft'); return; }
       if (!editor.chain().focus().insertContentAt(target, { type: 'localImage', attrs: { src, alt: file.name.slice(0, 120) } }).run()) { showToast('Could not insert image here'); return; }
       window.separateDocumentUndo(editor);
+      let inserted = -1, distance = Infinity;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'localImage' || node.attrs.src !== src) return;
+        const current = Math.abs(pos - target.from);
+        if (current < distance) { inserted = pos; distance = current; }
+      });
+      if (inserted >= 0) {
+        editor.commands.setNodeSelection(inserted);
+        requestAnimationFrame(() => editor.view.nodeDOM(inserted)?.scrollIntoView({ block: 'center', inline: 'nearest' }));
+      }
       showToast('Image added');
       imageTarget = null;
     });
