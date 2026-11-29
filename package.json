@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Local Clean Text and Document tools",
   "scripts": {
-    "bundle": "node scripts/bundle-document.cjs && node scripts/build.cjs",
+    "bundle": "node scripts/bundle-shared.cjs && node scripts/bundle-document.cjs && node scripts/build.cjs",
     "test": "node tests/browser-check.cjs && node tests/security-check.cjs"
   },
   "repository": {

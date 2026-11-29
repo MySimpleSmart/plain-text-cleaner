@@ -254,6 +254,7 @@
     <div id="formula-preview" class="formula-preview" aria-live="polite">Formula preview</div>
     <div class="confirm-actions"><button id="formula-cancel" type="button">CANCEL</button><button id="formula-confirm" class="confirm" type="button" disabled>INSERT</button></div>
   </dialog>
+  <script src="/assets/shared-ui.js" integrity="sha256-MICEi9j0MhAAR6/JSmm5a+7LAcqcM1YT0gEMrzXGZsg=" crossorigin="anonymous"></script>
   <script src="/assets/document-engine.js" integrity="sha256-ZiTpybadxwnFgkjr8xlbxvRKV8C39DaCD5KJaRv4jbc=" crossorigin="anonymous"></script>
   <script id="document-app">
     const source = document.getElementById('source');
@@ -459,30 +460,23 @@
     const pageViewToggle = byId('document-page-view');
     const lineNumbersToggle = byId('document-line-numbers');
     const settings = byId('document-settings');
-    const pageViewKey = 'plain-text-cleaner.page-view.v1';
-    const lineNumbersKey = 'plain-text-cleaner.line-numbers.v1';
-    const toolbarPositionKey = 'plain-text-cleaner.toolbar-position.v1';
     const toolbarPositionOptions = [...document.querySelectorAll('input[name="document-toolbar-position"]')];
     let pageSheetLayout = '';
     let viewFrame = 0;
     let toolbarPosition = 'bottom';
-    try {
-      pageViewToggle.checked = localStorage.getItem(pageViewKey) === 'true';
-      lineNumbersToggle.checked = localStorage.getItem(lineNumbersKey) === 'true';
-      if (localStorage.getItem(toolbarPositionKey) === 'top') toolbarPosition = 'top';
-    } catch { /* View settings still work without browser storage. */ }
-    document.body.classList.toggle('document-page-view', pageViewToggle.checked);
-    document.body.classList.toggle('document-toolbar-top', toolbarPosition === 'top');
-    toolbarPositionOptions.find(option => option.value === toolbarPosition).checked = true;
-    paper.classList.toggle('with-line-numbers', lineNumbersToggle.checked);
+    const pageSettings = window.SharedUI.bindPageSettings({
+      body: document.body, pageView: pageViewToggle, lineNumbers: lineNumbersToggle,
+      toolbarOptions: toolbarPositionOptions, pageClass: 'document-page-view', toolbarClass: 'document-toolbar-top',
+      onLineNumbersChange: enabled => paper.classList.toggle('with-line-numbers', enabled),
+      onChange: () => { toolbarPosition = pageSettings.toolbarPosition; scheduleViewLayout(); }
+    });
+    toolbarPosition = pageSettings.toolbarPosition;
     const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph' }] });
     let editor;
     let dirty = false;
     let sourceFromEditor = false;
     let sourceSnapshot = '';
     let saveTimer;
-    let copyTimer;
-    let toastTimer;
     let sourceTimer;
     let sourceMode = false;
     let insertPosition = 1;
@@ -589,12 +583,12 @@
       return (json.content || []).map(node => visit(node)).join('\n\n');
     }
 
-    function showToast(message) {
-      clearTimeout(toastTimer);
-      toast.textContent = message;
-      toast.classList.add('visible');
-      toastTimer = setTimeout(() => toast.classList.remove('visible'), 3000);
-    }
+    const notice = window.SharedUI.createToast(toast);
+    function showToast(message) { notice.show(message, 3000); }
+    const copyFeedback = window.SharedUI.createCopyFeedback(copyButton, {
+      idleLabel: 'COPY', copiedLabel: 'COPIED', canCopy: () => !editor.isEmpty,
+      onReset: refreshStatus
+    });
 
     function saveDocument() {
       clearTimeout(saveTimer);
@@ -978,22 +972,7 @@
     content.addEventListener('load', event => {
       if (event.target.matches?.('figure[data-type="local-image"] img')) scheduleViewLayout();
     }, true);
-    for (const [toggle, key] of [[pageViewToggle, pageViewKey], [lineNumbersToggle, lineNumbersKey]]) {
-      toggle.addEventListener('change', () => {
-        if (toggle === pageViewToggle) document.body.classList.toggle('document-page-view', toggle.checked);
-        try { localStorage.setItem(key, String(toggle.checked)); } catch { /* The view still works without storage. */ }
-        scheduleViewLayout();
-      });
-    }
-    for (const option of toolbarPositionOptions) option.addEventListener('change', () => {
-      if (!option.checked) return;
-      toolbarPosition = option.value;
-      document.body.classList.toggle('document-toolbar-top', toolbarPosition === 'top');
-      try { localStorage.setItem(toolbarPositionKey, toolbarPosition); } catch { /* Keep the view setting for this session. */ }
-      scheduleViewLayout();
-    });
-    settings.addEventListener('toggle', () => { if (settings.open) formatActions.hidden = true; });
-    document.addEventListener('click', event => { if (!settings.contains(event.target)) settings.open = false; });
+    window.SharedUI.bindSettingsDisclosure(settings, { onOpen: () => { formatActions.hidden = true; } });
 
     const toolCommands = {
       bold: () => editor.chain().focus().toggleBold().run(),
@@ -1343,11 +1322,12 @@
     });
     byId('return-cancel').addEventListener('click', () => returnDialog.close());
     byId('return-confirm').addEventListener('click', () => { returnDialog.close(); location.assign('/editor'); });
-    clearButton.addEventListener('click', () => clearDialog.showModal());
-    byId('clear-cancel').addEventListener('click', () => clearDialog.close());
-    byId('clear-confirm').addEventListener('click', () => {
-      clearDialog.close(); source.value = ''; sourceSnapshot = ''; dirty = false; sourceFromEditor = true;
-      editor.commands.clearContent(); refreshStatus(); saveDocument(); showToast('Document cleared');
+    window.SharedUI.bindConfirmDialog({
+      dialog: clearDialog, trigger: clearButton, cancel: byId('clear-cancel'),
+      confirm: byId('clear-confirm'), onConfirm: () => {
+        source.value = ''; sourceSnapshot = ''; dirty = false; sourceFromEditor = true;
+        editor.commands.clearContent(); refreshStatus(); saveDocument(); showToast('Document cleared');
+      }
     });
     byId('regenerate').addEventListener('click', () => {
       if (!source.value.trim()) return;
@@ -1367,10 +1347,8 @@
           })]);
         } else await navigator.clipboard.writeText(plain);
       } catch { showToast('Could not copy · select the document and press Ctrl/Cmd+C'); return; }
-      copyButton.textContent = 'COPIED'; copyButton.classList.add('copied'); copyButton.disabled = true;
+      copyFeedback.copied();
       showToast('Copied with document structure');
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => { copyButton.textContent = 'COPY'; copyButton.classList.remove('copied'); refreshStatus(); }, 2600);
     });
     window.addEventListener('pagehide', saveDocument);
     window.documentAppReady = true;

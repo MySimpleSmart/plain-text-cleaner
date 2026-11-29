@@ -6,8 +6,11 @@ const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'text-cleaner-tests-'));
 const source = fs.readFileSync(path.join(__dirname, '..', 'plain-text-cleaner.html'), 'utf8');
+const sharedScript = fs.readFileSync(path.join(__dirname, '..', 'assets/shared-ui.js'), 'utf8');
 const checks = async function () {
   const results = [];
+  const pageViewKey = window.SharedUI.pageSettingsKeys.pageView;
+  const toolbarPositionKey = window.SharedUI.pageSettingsKeys.toolbarPosition;
   const equal = (actual, expected, detail) => { if (actual !== expected) throw Error(JSON.stringify({ actual, expected, detail })); };
   const test = async (name, fn) => {
     document.body.dataset.currentTest = name;
@@ -926,6 +929,8 @@ PC2=\sum_{i=1}^{7}b_i(x_i-\bar{x}_i)
     equal(JSON.parse(localStorage.getItem(tableStorageKey)).value, input.value);
     const root = document.documentElement.cloneNode(true);
     for (const script of root.querySelectorAll('script')) script.remove();
+    const shared = document.createElement('script'); shared.textContent = window.SharedUITestSource;
+    root.querySelector('body').append(shared);
     const script = document.createElement('script'); script.textContent = byId('cleaner-app').textContent;
     root.querySelector('body').append(script);
     const frame = document.createElement('iframe'); frame.hidden = true;
@@ -1236,7 +1241,10 @@ PC2=\sum_{i=1}^{7}b_i(x_i-\bar{x}_i)
 };
 const seed = '<script>localStorage.setItem("plain-text-cleaner.save-drafts.v1", "true"); localStorage.setItem("plain-text-cleaner.document.v1", "Saved draft 🇲🇳");</script>';
 const base = `<base href="${pathToFileURL(path.join(__dirname, '..') + path.sep).href}">`;
-const html = source.replace('<head>', '<head>' + base).replace('  <script id="cleaner-app">', seed + '\n  <script id="cleaner-app">').replace(/\n<\/body>/, () => `<script>window.browserChecks = (${checks.toString()})()</script></body>`);
+const html = source.replace('<head>', '<head>' + base)
+  .replace(/<script src="\/assets\/shared-ui\.js"[^>]*><\/script>/u, () => `<script>${sharedScript}</script><script>window.SharedUITestSource = ${JSON.stringify(sharedScript)}</script>`)
+  .replace('  <script id="cleaner-app">', seed + '\n  <script id="cleaner-app">')
+  .replace(/\n<\/body>/, () => `<script>window.browserChecks = (${checks.toString()})()</script></body>`);
 const file = path.join(temporary, 'test.html');
 fs.writeFileSync(file, html);
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

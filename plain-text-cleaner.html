@@ -830,58 +830,42 @@ jidai magadha dualistic exclaims jetsons cheesecakes zeiss spaulding pineapplefi
 fheis gettin glonass ove ovo sarika confidently pariatur barletta recchi fabriciano terabyte nichiren sparking sagar jumong hijacker aspx yenisei cge sni adichie soulful mansur trys gambits nuriootpa gaziantepspor sansi kirkpatrick hastened laranja embalmed bryson jetix identifiers tarentaise ennead lodewijk eurocup wingrave kaneko rejuvenated rainstorm paho khadijah sophistication simulcast percussionists nelsons emporio nescaf yavanas arawaks teemu dystrophy veganism bribing maur tvb groceries voluptate apologetic cretan experiential regains transducer medvedev visualized moudania grosse precedents osroene honeysuckle satires stratovarius diskette tatras elephantine ganggangsullae farrah coulthard kuo kuh hasidim crumbs broxbourne maluma hunchak pkk grosvenor beady bea bef pulwama tabakgegner cah gendo breaky aha
 oeste tomohiro unchallenged laksa consequat trackers kaczorowski tumultuous grecian gir erinyes potvin tko spacek trou apodemus spiderpig tribromide teresina arkwright sackbut bcrat spliced starke pothwari curran syringe tomoaki camcorder willcocks garnish destalinization pawnee flycatcher mesoderm sandworm tubuai visualize osijek mitropoulos cholula prerequisite andouille laterisation uproar jaller bridlington annulment waistband polarised ccff achondroplasia chelonia wrinkle lescaut xpilot cahuenga kristina dnieper waterworld khaled metalmarks cogswell enharmonically numitor scoreless gti estrela vitti fords gymnastic seacroft spatulas gromit sturgis schiphol ramabai cacatuidae navis aibak giggy puesto swizz josep coldness kroc caregiver tarantulas naoko fco encarta melanin miklas brosseau eddas fandango africain kamila artistes muzzano
   </script>
+  <script src="/assets/shared-ui.js" integrity="sha256-MICEi9j0MhAAR6/JSmm5a+7LAcqcM1YT0gEMrzXGZsg=" crossorigin="anonymous"></script>
   <script id="cleaner-app">
     const byId = id => document.getElementById(id);
     const input = byId('text');
     const emptyHint = byId('empty-hint');
     const status = byId('status');
     const message = byId('message');
-    let messageTimer;
-    let messageHideTimer;
     const copyButton = byId('copy');
-    let copyButtonTimer;
     let copyRequest = 0;
     let copiedValue;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const notice = window.SharedUI.createToast(message, { reducedMotion, transitionMs: 240 });
+    const copyFeedback = window.SharedUI.createCopyFeedback(copyButton, {
+      idleLabel: 'Copy', copiedLabel: 'Copied', canCopy: () => hasVisibleText(input.value),
+      onReset: () => { copiedValue = undefined; }
+    });
 
     function hasVisibleText(value) {
       return /[^\s\u200B-\u200D\u2060]/u.test(value);
     }
 
     function resetCopyButton() {
-      clearTimeout(copyButtonTimer);
-      copyButtonTimer = undefined;
-      copyButton.textContent = 'Copy';
-      copyButton.classList.remove('copied');
-      copyButton.disabled = !hasVisibleText(input.value);
-      copiedValue = undefined;
+      copyFeedback.reset();
     }
 
     function showCopiedButton(value) {
-      resetCopyButton();
-      copyButton.textContent = 'Copied';
-      copyButton.classList.add('copied');
-      copyButton.disabled = true;
+      copyFeedback.copied();
       copiedValue = value;
-      copyButtonTimer = setTimeout(resetCopyButton, 2600);
     }
 
     function clearMessage() {
-      clearTimeout(messageTimer);
-      clearTimeout(messageHideTimer);
-      message.classList.remove('visible');
-      if (reducedMotion.matches) message.textContent = '';
-      else messageHideTimer = setTimeout(() => {
-        if (!message.classList.contains('visible')) message.textContent = '';
-      }, 240);
+      notice.hide();
     }
 
     function showMessage(text, duration = text.length > 55 ? 6000 : 3000) {
-      clearTimeout(messageTimer);
-      clearTimeout(messageHideTimer);
-      message.textContent = text;
-      message.classList.add('visible');
-      messageTimer = setTimeout(clearMessage, duration);
+      notice.show(text, duration);
     }
 
     const saveStatus = byId('save-status');
@@ -895,47 +879,24 @@ oeste tomohiro unchallenged laksa consequat trackers kaczorowski tumultuous grec
     let caseFocusOutside = false;
     const lineNumbers = byId('line-numbers');
     const lineNumbersToggle = byId('show-line-numbers');
-    const lineNumbersKey = 'plain-text-cleaner.line-numbers.v1';
     const pageViewToggle = byId('page-view');
     const pageSheets = byId('page-sheets');
-    const pageViewKey = 'plain-text-cleaner.page-view.v1';
-    const toolbarPositionKey = 'plain-text-cleaner.toolbar-position.v1';
     const toolbarPositionOptions = [...document.querySelectorAll('input[name="toolbar-position"]')];
     let pageSheetLayout = '';
-    let toolbarPosition = 'bottom';
-    try { if (localStorage.getItem(toolbarPositionKey) === 'top') toolbarPosition = 'top'; } catch { /* The toolbar still works without storage. */ }
-    document.body.classList.toggle('toolbar-top', toolbarPosition === 'top');
-    toolbarPositionOptions.find(option => option.value === toolbarPosition).checked = true;
-    for (const option of toolbarPositionOptions) option.addEventListener('change', () => {
-      if (!option.checked) return;
-      document.body.classList.toggle('toolbar-top', option.value === 'top');
-      try { localStorage.setItem(toolbarPositionKey, option.value); } catch { /* Keep the choice for this session. */ }
-      resizePage();
-    });
-    try { pageViewToggle.checked = localStorage.getItem(pageViewKey) === 'true'; } catch { /* The view still works without storage. */ }
-    document.body.classList.toggle('page-view', pageViewToggle.checked);
-    pageViewToggle.addEventListener('change', () => {
-      document.body.classList.toggle('page-view', pageViewToggle.checked);
-      try { localStorage.setItem(pageViewKey, String(pageViewToggle.checked)); } catch { /* Keep the preference for this session. */ }
-      resizePage();
-    });
     let numberedRows = 0;
     let lineMeasurement = null;
-    try { lineNumbersToggle.checked = localStorage.getItem(lineNumbersKey) === 'true'; } catch { /* The display option still works without storage. */ }
-    lineNumbersToggle.addEventListener('change', () => {
-      try { localStorage.setItem(lineNumbersKey, String(lineNumbersToggle.checked)); } catch { /* Keep the preference for this session. */ }
-      resizePage();
+    window.SharedUI.bindPageSettings({
+      body: document.body, pageView: pageViewToggle, lineNumbers: lineNumbersToggle,
+      toolbarOptions: toolbarPositionOptions, pageClass: 'page-view', toolbarClass: 'toolbar-top',
+      onChange: resizePage
     });
     let matches = [];
     let activeMatch = -1;
     let caseSession = null;
-    settings.addEventListener('toggle', () => {
-      if (settings.open) closeFind(false);
+    window.SharedUI.bindSettingsDisclosure(settings, { onOpen: () => {
+      closeFind(false);
       updateCaseControls();
-    });
-    document.addEventListener('click', event => {
-      if (!settings.contains(event.target)) settings.open = false;
-    });
+    } });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !splitPanel.hidden) {
         event.preventDefault();
@@ -2230,18 +2191,17 @@ oeste tomohiro unchallenged laksa consequat trackers kaczorowski tumultuous grec
     byId('undo').addEventListener('click', () => restore(-1));
     byId('redo').addEventListener('click', () => restore(1));
     const clearTextDialog = byId('clear-text-dialog');
-    byId('clear').addEventListener('click', () => clearTextDialog.showModal());
-    byId('clear-text-cancel').addEventListener('click', () => clearTextDialog.close());
-    byId('clear-text-confirm').addEventListener('click', () => {
-      clearTextDialog.close();
+    window.SharedUI.bindConfirmDialog({
+      dialog: clearTextDialog, trigger: byId('clear'), cancel: byId('clear-text-cancel'),
+      confirm: byId('clear-text-confirm'), onConfirm: () => {
       replaceDocument('', 'Cleared · Undo to restore');
       save();
+      }
     });
     const clearEditorDialog = byId('clear-editor-dialog');
-    byId('clear-private').addEventListener('click', () => clearEditorDialog.showModal());
-    byId('clear-editor-cancel').addEventListener('click', () => clearEditorDialog.close());
-    byId('clear-editor-confirm').addEventListener('click', () => {
-      clearEditorDialog.close();
+    window.SharedUI.bindConfirmDialog({
+      dialog: clearEditorDialog, trigger: byId('clear-private'), cancel: byId('clear-editor-cancel'),
+      confirm: byId('clear-editor-confirm'), onConfirm: () => {
       clearTimeout(saveTimer);
       saveTimer = null;
       closeSplit();
@@ -2271,6 +2231,7 @@ oeste tomohiro unchallenged laksa consequat trackers kaczorowski tumultuous grec
       update();
       input.focus({ preventScroll: true });
       showMessage(cleared ? 'Editor and saved drafts cleared' : 'Editor cleared · browser storage unavailable');
+      }
     });
     function preparePrint() {
       const output = byId('print-document');

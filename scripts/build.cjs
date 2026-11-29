@@ -4,25 +4,34 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'plain-text-cleaner.html'), 'utf8');
+const editorPath = path.join(root, 'plain-text-cleaner.html');
+let html = fs.readFileSync(editorPath, 'utf8');
 const landing = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const documentPath = path.join(root, 'document.html');
 let documentPage = fs.readFileSync(documentPath, 'utf8');
 const bundledScript = fs.readFileSync(path.join(root, 'assets/document-engine.js'));
+const sharedScript = fs.readFileSync(path.join(root, 'assets/shared-ui.js'));
 const bundledStyles = fs.readFileSync(path.join(root, 'assets/document-engine.css'));
 const hash = value => `'sha256-${crypto.createHash('sha256').update(value).digest('base64')}'`;
-for (const [asset, expected] of [['document-engine.js', hash(bundledScript)]]) {
+function updateIntegrity(page, asset, expected) {
   const pattern = new RegExp(`((?:src|href)="/assets/${asset}" integrity=")[^"]+(" crossorigin="anonymous")`, 'u');
-  if (!pattern.test(documentPage)) throw Error(`Missing integrity attribute for ${asset}`);
-  documentPage = documentPage.replace(pattern, `$1${expected.slice(1, -1)}$2`);
+  if (!pattern.test(page)) throw Error(`Missing integrity attribute for ${asset}`);
+  return page.replace(pattern, (_, before, after) => before + expected.slice(1, -1) + after);
 }
+html = updateIntegrity(html, 'shared-ui.js', hash(sharedScript));
+documentPage = updateIntegrity(documentPage, 'shared-ui.js', hash(sharedScript));
+documentPage = updateIntegrity(documentPage, 'document-engine.js', hash(bundledScript));
 const inlineBundleStyles = bundledStyles.toString('utf8').replaceAll('url("./fonts/', 'url("/assets/fonts/');
 const stylePattern = /(<style id="document-engine-style">)[\s\S]*?(<\/style>)/u;
 if (!stylePattern.test(documentPage)) throw Error('Missing inline Document engine stylesheet');
 documentPage = documentPage.replace(stylePattern, (_, start, end) => start + inlineBundleStyles + end);
 if (process.argv.includes('--check')) {
+  if (fs.readFileSync(editorPath, 'utf8') !== html) throw Error('Editor bundle integrity hash is out of date: run node scripts/build.cjs');
   if (fs.readFileSync(documentPath, 'utf8') !== documentPage) throw Error('Document bundle integrity hashes are out of date: run node scripts/build.cjs');
-} else fs.writeFileSync(documentPath, documentPage);
+} else {
+  fs.writeFileSync(editorPath, html);
+  fs.writeFileSync(documentPath, documentPage);
+}
 const style = html.match(/<style>([\s\S]*?)<\/style>/);
 const landingStyle = landing.match(/<style>([\s\S]*?)<\/style>/);
 const documentStyle = documentPage.match(/<style>([\s\S]*?)<\/style>/);
@@ -32,7 +41,7 @@ if (!style || !landingStyle || !documentStyle || !app || !documentApp) throw Err
 const styleSources = `${hash(style[1])} ${hash(landingStyle[1])} ${hash(documentStyle[1])} ${hash(inlineBundleStyles)}`;
 const policy = [
   "default-src 'none'",
-  `script-src ${hash(app[1])} ${hash(documentApp[1])} ${hash(bundledScript)}`,
+  `script-src ${hash(app[1])} ${hash(documentApp[1])} ${hash(sharedScript)} ${hash(bundledScript)}`,
   "script-src-attr 'none'",
   `style-src ${styleSources}`,
   `style-src-elem ${styleSources}`,
