@@ -307,6 +307,7 @@ async function main() {
         const topToolbarBox = document.querySelector('.toolbar').getBoundingClientRect();
         const topPageBox = document.getElementById('paper').getBoundingClientRect();
         const topGap = topPageBox.top - topToolbarBox.bottom;
+        if (document.body.getBoundingClientRect().top > 0) throw Error('Top toolbar left a white strip above the page: ' + document.body.getBoundingClientRect().top);
         if (topGap < 8 || topGap > 32 || (innerWidth >= 1000 && topToolbarBox.width > topPageBox.width * .95)) throw Error('Top toolbar takes too much room or leaves excess space: ' + JSON.stringify({ gap: topGap, toolbar: topToolbarBox.width, page: topPageBox.width }));
         document.getElementById('document-settings').open = false;
         await settleLayout();
@@ -528,6 +529,28 @@ async function main() {
         const imageWidth = image.getBoundingClientRect().width;
         const editorWidth = content.querySelector('.ProseMirror').getBoundingClientRect().width;
         if (image.naturalWidth !== 800 || imageWidth < Math.min(300, editorWidth * .8) || image.getBoundingClientRect().height < imageWidth * .5) throw Error('Uploaded image is not visibly rendered in the Document: ' + JSON.stringify({ natural: [image.naturalWidth, image.naturalHeight], image: image.getBoundingClientRect().toJSON(), editorWidth }));
+        if (getComputedStyle(image).borderRadius !== '4px') throw Error('Inserted image is missing its small corner radius');
+        const savedBeforePageFit = editor.getJSON();
+        editor.commands.setContent({ type: 'doc', content: [
+          ...Array.from({ length: 22 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: 'Page filler' }] })),
+          { type: 'localImage', attrs: { src: image.src, alt: 'chart.png' } }
+        ] });
+        await settleLayout();
+        const pageImage = content.querySelector('figure[data-type="local-image"]');
+        const paperBox = document.getElementById('paper').getBoundingClientRect();
+        const inset = parseFloat(getComputedStyle(document.getElementById('paper')).paddingTop);
+        const step = Math.max(250, Math.floor((document.getElementById('paper').clientWidth || 794) * Math.SQRT2 - 2 * inset));
+        const imageTop = pageImage.getBoundingClientRect().top - paperBox.top;
+        const imagePage = Math.max(0, Math.floor((imageTop - inset) / step));
+        const imageSafeStart = imagePage === 0 ? inset : imagePage * step + 2 * inset + 2;
+        if (imagePage < 1 || imageTop < imageSafeStart - 2 || imageTop + pageImage.getBoundingClientRect().height > (imagePage + 1) * step - 1) throw Error('Image crossed a Page view boundary: ' + JSON.stringify({ imageTop, imagePage, imageSafeStart, imageHeight: pageImage.getBoundingClientRect().height, step }));
+        pageView.checked = false; pageView.dispatchEvent(new Event('change', { bubbles: true }));
+        await settleLayout();
+        if (pageImage.style.marginTop || document.getElementById('paper').style.getPropertyValue('--image-page-height')) throw Error('Turning Page view off left an artificial gap before the image');
+        pageView.checked = true; pageView.dispatchEvent(new Event('change', { bubbles: true }));
+        await settleLayout();
+        editor.commands.setContent(savedBeforePageFit, { emitUpdate: false });
+        refreshStatus(); scheduleViewLayout(); await settleLayout();
         let imagePos = -1;
         editor.state.doc.descendants((node, pos) => { if (node.type.name === 'localImage') imagePos = pos; });
         editor.commands.setNodeSelection(imagePos); refreshTools();
